@@ -188,4 +188,21 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;if(drive)dri
  info.textContent=`Speed ${Math.round(v.length()*3.6)} km/h  Height ${Math.round(p.y)} m  Health ${hp}  ${msg}`;
  ren.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-</script></body></html>
+</script><style>
+#turn{display:none;position:fixed;inset:0;z-index:20;background:#0b1020;place-items:center;text-align:center;font-size:20px}
+@media (orientation:portrait) and (pointer:coarse){#turn{display:grid}}
+@media (max-height:500px){
+#hud{font-size:11px;padding-left:max(12px,env(safe-area-inset-left))}#hud b{font-size:15px}#hud div:last-child{display:none}
+button{width:52px;height:42px;font-size:12px;border-radius:12px}
+#act{grid-template-columns:52px 52px;gap:6px;padding-right:max(10px,env(safe-area-inset-right))}
+#rope{width:70px;height:70px}
+#stick{left:max(16px,env(safe-area-inset-left))!important;bottom:12px!important}
+#combat{right:136px!important;bottom:10px!important}}
+</style>
+<div id="turn">Turn your phone sideways to play</div>
+<script>
+addEventListener('contextmenu',e=>e.preventDefault());
+if(matchMedia('(pointer:coarse)').matches){ren.setPixelRatio(1);ren.shadowMap.enabled=false;sun.castShadow=false;fit()}
+if(matchMedia('(max-height:500px)').matches)setTimeout(()=>{board.style.cssText+=';top:6px;right:auto;left:50%;transform:translateX(-50%);max-width:40vw;font-size:11px'},0);
+</script>
+</body></html>
