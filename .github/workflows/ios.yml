@@ -1,0 +1,47 @@
+name: iOS App Store
+on: [workflow_dispatch]
+jobs:
+  ios:
+    runs-on: macos-26
+    env:
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Create iOS project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios three@0.128.0
+          cp node_modules/three/build/three.min.js www/
+          sed -i '' 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#; s/ARAK/Skyline Hero/g' www/index.html
+          npx cap init "Skyline Hero" com.anshbhatt.skylinehero --web-dir www
+          npx cap add ios
+          cp resources/icon.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          P=ios/App/App/Info.plist
+          B=/usr/libexec/PlistBuddy
+          $B -c "Delete :UISupportedInterfaceOrientations" $P
+          $B -c "Add :UISupportedInterfaceOrientations array" $P
+          $B -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeLeft" $P
+          $B -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeRight" $P
+          $B -c "Add :UIStatusBarHidden bool true" $P
+          $B -c "Set :UIViewControllerBasedStatusBarAppearance false" $P || $B -c "Add :UIViewControllerBasedStatusBarAppearance bool false" $P
+          $B -c "Add :ITSAppUsesNonExemptEncryption bool false" $P
+      - name: Archive and upload
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s' "$P8" > "$RUNNER_TEMP/key.p8"
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" CODE_SIGNING_ALLOWED=NO TARGETED_DEVICE_FAMILY=1 CURRENT_PROJECT_VERSION=${{ github.run_number }} DEVELOPMENT_TEAM=$TEAM
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>teamID</key><string>$TEAM</string>
+          <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
