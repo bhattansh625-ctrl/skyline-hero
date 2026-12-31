@@ -11,10 +11,18 @@ button{width:64px;height:60px;border:1px solid #c9d6e8aa;border-radius:18px;back
 #aim{left:50%;top:50%;background:radial-gradient(#fff 0 2px,#0000 3px);box-shadow:0 0 6px #000;position:fixed;width:26px;height:26px;margin:-15px;border:2px solid #fff6;border-radius:50%;pointer-events:none;transition:transform .15s}#aim.lock{border-color:#ff4d6d;transform:scale(.7) rotate(45deg);border-radius:4px}
 #move{left:0;grid-template-columns:repeat(3,64px)}#act{right:0;grid-template-columns:64px 64px;justify-items:center}
 #rope{width:92px;height:92px;border-radius:50%;justify-self:end;grid-column:span 2}
+#help{max-width:60vw}#rot{display:none;position:fixed;inset:0;z-index:20;background:#12343b;place-content:center;text-align:center;font-size:20px;padding:24px}
+body.kb #stick,body.kb #act{display:none!important}body.kb #combat{right:14px!important}body.touch #help{display:none}button,#stick{touch-action:none;user-select:none;-webkit-user-select:none}
+@media (orientation:portrait){body.touch #rot{display:grid}}
+@media (max-height:520px){body.touch #hud{font-size:12px;padding-left:calc(env(safe-area-inset-left) + 12px);padding-top:8px}body.touch #hud b{font-size:16px}
+body.touch #act{grid-template-columns:repeat(3,56px);gap:7px;right:env(safe-area-inset-right)}body.touch button{width:56px;height:48px;border-radius:14px;font-size:13px}
+body.touch #rope{width:119px;height:76px;border-radius:24px;grid-column:2/span 2}body.touch #combat{right:calc(env(safe-area-inset-right) + 205px)!important}
+body.touch #stick{left:calc(env(safe-area-inset-left) + 18px)!important;bottom:calc(env(safe-area-inset-bottom) + 12px)!important}
+body.touch #board{top:8px!important;right:calc(env(safe-area-inset-right) + 8px)!important;max-width:42vw!important;font-size:12px}}
 </style></head><body>
-<div id="lines" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(#fff5 0 .3deg,transparent .3deg 7deg);-webkit-mask:radial-gradient(transparent 45%,#000);mask:radial-gradient(transparent 45%,#000)"></div><div id="aim"></div><div id="hud"><b>ARAK</b><div id="info"></div><div>Joystick or WASD move, Space jump, F fight, hold W into a wall to climb, aim with the mouse and hold E for rope, Shift to sprint, G car, drag to look, R rain</div></div>
+<div id="lines" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(#fff5 0 .3deg,transparent .3deg 7deg);-webkit-mask:radial-gradient(transparent 45%,#000);mask:radial-gradient(transparent 45%,#000)"></div><div id="aim"></div><div id="rot">फ़ोन को आड़ा घुमाएँ<br>Rotate your phone</div><div id="hud"><b>ARAK</b><div id="info"></div><div id="help">WASD move · Space jump · Shift sprint · E rope (hold)<br>Arrows or mouse drag: camera · F / right click punch · V kick · C spin · T pull · G car · R weather</div></div>
 <div id="stick" style="position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:130px;height:130px;border-radius:50%;border:2px solid #9fd8ff88;background:#0b102088;touch-action:none"><i style="position:absolute;left:39px;top:39px;width:52px;height:52px;border-radius:50%;background:#9fd8ffcc;pointer-events:none"></i></div>
-<div id="combat" style="position:fixed;right:160px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:none;gap:8px"><button data-k="KeyV">Kick V</button><button data-k="KeyC">Spin C</button><button data-k="KeyT">Pull T</button></div>
+<div id="combat" style="position:fixed;right:180px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:none;gap:8px"><button data-k="KeyV">Kick V</button><button data-k="KeyC">Spin C</button><button data-k="KeyT">Pull T</button></div>
 <div id="act" class="pad"><button data-k="KeyR">Rain</button><button data-k="ShiftLeft">Run</button><button data-k="KeyF">Fight</button><button data-k="KeyG">Car</button><button data-k="Space">Jump</button><button data-k="KeyE" id="rope" aria-label="Rope"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><path d="M4 20 17 7M13 4l7 1 -1 7"/><circle cx="5" cy="19" r="2"/></svg></button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -95,14 +103,23 @@ for(const m of walls){const c=document.createElement('canvas');c.width=c.height=
 function target(nx,ny){rc.setFromCamera({x:nx??0,y:ny??0},cam);const h=rc.intersectObjects(walls3)[0];if(!h)return null;
  const from=p.clone().add(new V(0,1.4,0)),to=h.point.clone().sub(from),d=to.length();if(d>75||h.point.y<p.y+3)return null;
  rc.set(from,to.normalize());const b=rc.intersectObjects(walls3)[0];return b&&b.distance<d-.6?null:h.point}
-function attach(){let a=target();for(const[x,y]of[[0,.35],[0,.6],[-.4,.45],[.4,.45],[0,.85],[-.75,.4],[.75,.4]]){if(a)break;a=target(x,y)}if(a){anchor=a;shot=0;len=p.distanceTo(a)*.97;msg='';if(ground){v.y=9;ground=false}}else msg='Aim at a building wall within reach.'}
+function ahead(){let dx=v.x,dz=v.z;if(Math.hypot(dx,dz)<2){dx=-Math.sin(yaw);dz=-Math.cos(yaw)}const l=Math.hypot(dx,dz),qx=p.x+dx/l*24,qz=p.z+dz/l*24,from=p.clone().add(new V(0,1.4,0)),C=[];
+ for(const t of towers){const x=Math.max(t.x-t.r,Math.min(t.x+t.r,qx)),z=Math.max(t.z-t.r,Math.min(t.z+t.r,qz)),y=Math.min(t.h-.5,p.y+20),d=Math.hypot(x-p.x,z-p.z);if(y<p.y+4||d<5||d>60||(x-p.x)*dx+(z-p.z)*dz<=0)continue;C.push([Math.hypot(x-qx,z-qz),new V(x,y,z)])}
+ for(const[,q]of C.sort((a,b)=>a[0]-b[0])){const to=q.clone().sub(from),d=to.length();rc.set(from,to.normalize());const h=rc.intersectObjects(walls3)[0];if(!h||h.distance>d-.6)return q}return null}
+function attach(){let a=target();for(const[x,y]of[[0,.35],[0,.6],[-.4,.45],[.4,.45],[0,.85],[-.75,.4],[.75,.4]]){if(a)break;a=target(x,y)}if(!a)a=ahead();if(a){anchor=a;shot=0;len=p.distanceTo(a)*.97;msg='';if(ground){v.y=9;ground=false}}else msg='Aim at a building wall within reach.'}
 function down(k){keys[k]=true;if(k==='KeyE'&&!anchor&&!drive)attach();if(k==='KeyG')useCar();if(k==='KeyR'){mode=(mode+1)%4;rain.visible=mode>1;msg=['Sunny','Cloudy','Rain','Storm'][mode]}if(k==='Space'&&ground&&!drive){v.y=13;ground=false}}
 function up(k){keys[k]=false;if(k==='KeyE')anchor=null}
-onkeydown=e=>{if(!e.repeat)down(e.code);if(e.code==='Space')e.preventDefault()};onkeyup=e=>up(e.code);onblur=()=>{for(const k in keys)up(k)};
+onkeydown=e=>{if(!e.repeat)down(e.code);if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()};onkeyup=e=>up(e.code);onblur=()=>{for(const k in keys)up(k)};
 document.querySelectorAll('button').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);down(b.dataset.k)};b.onpointerup=b.onpointercancel=()=>up(b.dataset.k)});
-let drag=null;const c=ren.domElement;c.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)};c.onpointerup=c.onpointercancel=()=>drag=null;
-c.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(-.7,Math.min(1.1,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY};
+const setMode=t=>{document.body.classList.toggle('touch',t);document.body.classList.toggle('kb',!t)};
+setMode(matchMedia('(pointer:coarse)').matches);addEventListener('pointerdown',e=>setMode(e.pointerType!=='mouse'),true);addEventListener('keydown',e=>{if(e.code.startsWith('Key')||e.code.startsWith('Arrow'))setMode(false)});
+let drag=null;const c=ren.domElement,look=(dx,dy)=>{yaw-=dx;pitch=Math.max(-.7,Math.min(1.1,pitch+dy))};
+oncontextmenu=e=>e.preventDefault();addEventListener('blur',()=>{for(const k in keys)up(k)});
+c.addEventListener('mousedown',e=>{if(e.button===2)down('KeyF')});addEventListener('mouseup',e=>{if(e.button===2)up('KeyF')});
+c.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)};c.onpointerup=c.onpointercancel=()=>drag=null;
+c.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;look((e.clientX-drag.x)*.006,(e.clientY-drag.y)*.004);drag.x=e.clientX;drag.y=e.clientY};
 function step(dt){
+ if(keys.KeyE&&!anchor&&!drive)attach();
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw),mf=(keys.KeyW?1:0)-(keys.KeyS?1:0),ms=(keys.KeyD?1:0)-(keys.KeyA?1:0);
  const wx=fx*mf-fz*ms, wz=fz*mf+fx*ms;
  if(ground){const k=1-Math.exp(-(rain.visible?4:9)*dt);const top=keys.ShiftLeft||keys.ShiftRight||hold>1.2?20:11;v.x+=(wx*top-v.x)*k;v.z+=(wz*top-v.z)*k}else{v.x+=wx*(anchor?18:7)*dt;v.z+=wz*(anchor?18:7)*dt}
@@ -118,7 +135,7 @@ function step(dt){
 }
 // missions and street fighting
 const goons=[],beacon=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,80,16,1,true),new THREE.MeshBasicMaterial({color:0x3dffb0,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));scene.add(beacon);
-const board=document.createElement('div');board.style.cssText='position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 100px);max-width:46vw;padding:8px 12px;border-radius:10px;background:#000a;color:#8fffd0;pointer-events:none';document.body.appendChild(board);
+const board=document.createElement('div');board.id='board';board.style.cssText='position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 100px);max-width:46vw;padding:8px 12px;border-radius:10px;background:#000a;color:#8fffd0;pointer-events:none';document.body.appendChild(board);
 let stage=0,cash=0,cool=0;
 function goon(x,z){const g=new THREE.Group(),m=mat(0xc62828);box(.7,.8,.4,m,0,1.15,0,g);box(.4,.4,.4,mat(0xb97a56),0,1.8,0,g);for(const s of[-.2,.2])box(.25,.75,.25,dark,s,.38,0,g);for(const s of[-.48,.48])box(.2,.7,.2,m,s,1.15,0,g);g.position.set(x,0,z);g.userData.hp=3;scene.add(g);goons.push(g);return g}
 function mission(){const kind=stage%2,k=(stage*3)%5-2;
@@ -143,7 +160,7 @@ function game(dt){cool-=dt;hold=keys.KeyW?hold+dt:0;p.x=clamp(p.x);p.z=clamp(p.z
   if(d<6&&p.y<2.5&&!drive)near=true;
   if(act&&d<act[1]&&p.y<2.5&&!(used&&(move==='Pull'||move==='Punch'))){used=true;g.userData.hp-=act[2];if(move==='Pull')g.position.set(p.x-dx/d*2,0,p.z-dz/d*2);else{const k=move==='Kick'?3.5:1.8;g.position.x-=dx/d*k;g.position.z-=dz/d*k}msg=move+'!';if(g.userData.hp<=0){scene.remove(g);goons.splice(i,1);cash+=50}}}
  body.rotation.y=0;if(anim>0){if(move==='Kick')legR.rotation.x=1.6;else if(move==='Spin'){body.rotation.y=anim*18;armL.rotation.x=armR.rotation.x=1.5}else armR.rotation.x=1.6}
- document.getElementById('combat').style.display=near?'flex':'none';
+ document.getElementById('combat').style.display=near||document.body.classList.contains('touch')?'flex':'none';
  const flatD=Math.hypot(p.x-beacon.position.x,p.z-beacon.position.z),done=stage%2?!goons.some(g=>g.userData.m):flatD<6&&p.y>=beacon.position.y-41;
  if(done){cash+=200;stage++;msg='Mission complete!';mission()}
  if(hp<=0){hp=100;p.set(0,0,12);v.set(0,0,0);anchor=null;msg='Knocked out. Back to the start.'}
@@ -168,7 +185,8 @@ function driveStep(dt){const d=drive;let s=d.speed;if(keys.KeyW)s+=18*dt;if(keys
  if(crash){s=0;msg='Crashed into a car'}else if(blocked(x,z,d.h)){s=0;msg='Crashed into a building'}else{c.x=x;c.z=z}
  d.speed=s;d.car.rotation.y=d.h;p.set(c.x,0,c.z);v.set(-Math.sin(d.h)*s,0,-Math.cos(d.h)*s);ground=true;yaw+=Math.atan2(Math.sin(d.h-yaw),Math.cos(d.h-yaw))*Math.min(1,dt*4)}
 let last=performance.now();
-function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;if(drive)driveStep(dt);else for(let i=0;i<4;i++)step(dt/4);
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;if(document.body.classList.contains('touch')&&innerHeight>innerWidth){requestAnimationFrame(frame);return}
+ look(((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*2.4*dt,((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*1.6*dt);if(drive)driveStep(dt);else for(let i=0;i<4;i++)step(dt/4);
  time=(time+dt/180)%1;const a=time*Math.PI*2,day=Math.max(0,Math.sin(a));
  sun.position.set(p.x+Math.cos(a)*120,day?Math.max(20,Math.sin(a)*160):120,p.z+60);sun.color.set(day?0xfff1d6:0x9bb8ff);const night=1-Math.min(1,day*2.5);ren.toneMappingExposure=1.15+night*.35;for(const m of walls)m.emissiveIntensity=night*.9;glow.opacity=night*(rain.visible?.5:.22);sun.target.position.copy(p);
  sun.intensity=(.55+day*.6)*(rain.visible?.65:1);amb.intensity=.95-day*.25;
@@ -188,18 +206,7 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;if(drive)dri
  info.textContent=`Speed ${Math.round(v.length()*3.6)} km/h  Height ${Math.round(p.y)} m  Health ${hp}  ${msg}`;
  ren.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-</script><style>
-#turn{display:none;position:fixed;inset:0;z-index:20;background:#0b1020;place-items:center;text-align:center;font-size:20px}
-@media (orientation:portrait) and (pointer:coarse){#turn{display:grid}}
-@media (max-height:500px){
-#hud{font-size:11px;padding-left:max(12px,env(safe-area-inset-left))}#hud b{font-size:15px}#hud div:last-child{display:none}
-button{width:52px;height:42px;font-size:12px;border-radius:12px}
-#act{grid-template-columns:52px 52px;gap:6px;padding-right:max(10px,env(safe-area-inset-right))}
-#rope{width:70px;height:70px}
-#stick{left:max(16px,env(safe-area-inset-left))!important;bottom:12px!important}
-#combat{right:136px!important;bottom:10px!important}}
-</style>
-<div id="turn">Turn your phone sideways to play</div>
+</script><div id="turn">Turn your phone sideways to play</div>
 <script>
 addEventListener('contextmenu',e=>e.preventDefault());
 if(matchMedia('(pointer:coarse)').matches){ren.setPixelRatio(1);ren.shadowMap.enabled=false;sun.castShadow=false;fit()}
