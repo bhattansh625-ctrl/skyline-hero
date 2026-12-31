@@ -33,7 +33,7 @@ jobs:
             }
           }
           EOF
-          cd android && chmod +x gradlew && ./gradlew bundleRelease
+          cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
       - name: Sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -41,7 +41,15 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > key.p12
           jarsigner -storetype PKCS12 -keystore key.p12 -storepass:env KEY_PASSWORD -signedjar skyline-hero.aab android/app/build/outputs/bundle/release/app-release.aab upload
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks key.p12 --ks-type PKCS12 --ks-key-alias upload --ks-pass env:KEY_PASSWORD --out skyline-hero.apk aligned.apk
+          $BT/apksigner verify skyline-hero.apk
           rm key.p12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skyline-hero-release-apk
+          path: skyline-hero.apk
       - uses: actions/upload-artifact@v4
         with:
           name: skyline-hero-release-aab
